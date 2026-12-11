@@ -109,6 +109,7 @@ export interface RefDialect {
   nameFr: string;
   zone?: string;
   targetHours: number;
+  active?: boolean;
 }
 export interface RefPrompt {
   id: string;
@@ -117,6 +118,7 @@ export interface RefPrompt {
   dialectCode?: string;
   text: string;
   writingSystem: string;
+  active?: boolean;
 }
 export interface DatasetRelease {
   id: string;
@@ -209,18 +211,42 @@ export const adminApi = {
   languages: () => req<{ languages: RefLanguage[] }>('/admin/languages'),
   createLanguage: (input: { code: string; nameFr: string; isoBcp47: string }) =>
     req<{ language: RefLanguage }>('/admin/languages', { method: 'POST', body: JSON.stringify(input) }),
+  updateLanguage: (code: string, patch: { nameFr?: string; isoBcp47?: string; active?: boolean }) =>
+    req<{ language: RefLanguage }>(`/admin/languages/${encodeURIComponent(code)}`, {
+      method: 'PATCH', body: JSON.stringify(patch),
+    }),
+  deleteLanguage: (code: string) =>
+    req<{ ok: boolean; code: string; active: boolean }>(`/admin/languages/${encodeURIComponent(code)}`, {
+      method: 'DELETE',
+    }),
   dialects: (lang?: string) =>
     req<{ dialects: RefDialect[] }>(`/admin/dialects${lang ? `?lang=${encodeURIComponent(lang)}` : ''}`),
   createDialect: (input: {
     languageCode: string; code: string; nameFr: string; zone?: string; targetHours?: number;
   }) => req<{ dialect: RefDialect }>('/admin/dialects', { method: 'POST', body: JSON.stringify(input) }),
+  updateDialect: (id: string, patch: { nameFr?: string; zone?: string | null; targetHours?: number; active?: boolean }) =>
+    req<{ dialect: RefDialect }>(`/admin/dialects/${id}`, {
+      method: 'PATCH', body: JSON.stringify(patch),
+    }),
+  deleteDialect: (id: string) =>
+    req<{ ok: boolean; id: string; active: boolean }>(`/admin/dialects/${id}`, {
+      method: 'DELETE',
+    }),
   prompts: (lang?: string) =>
     req<{ prompts: RefPrompt[] }>(`/admin/prompts${lang ? `?lang=${encodeURIComponent(lang)}` : ''}`),
   createPrompt: (input: { stableId: string; languageCode: string; dialectCode?: string; text: string }) =>
     req<{ prompt: RefPrompt }>('/admin/prompts', { method: 'POST', body: JSON.stringify(input) }),
   setPromptActive: (stableId: string, active: boolean) =>
-    req<{ ok: boolean }>(`/admin/prompts/${encodeURIComponent(stableId)}`, {
+    req<{ ok: boolean; stableId: string; active: boolean; prompt: RefPrompt }>(`/admin/prompts/${encodeURIComponent(stableId)}`, {
       method: 'PATCH', body: JSON.stringify({ active }),
+    }),
+  updatePrompt: (stableId: string, patch: { text?: string; active?: boolean }) =>
+    req<{ ok: boolean; stableId: string; active: boolean; prompt: RefPrompt }>(`/admin/prompts/${encodeURIComponent(stableId)}`, {
+      method: 'PATCH', body: JSON.stringify(patch),
+    }),
+  deletePrompt: (stableId: string) =>
+    req<{ ok: boolean; stableId: string; active: boolean }>(`/admin/prompts/${encodeURIComponent(stableId)}`, {
+      method: 'DELETE',
     }),
   listDatasetReleases: () => req<{ releases: DatasetRelease[] }>('/admin/dataset/releases'),
   createDatasetRelease: (input: {
