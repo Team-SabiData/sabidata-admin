@@ -87,6 +87,42 @@ export interface QualityItem {
   createdAt: string;
   autocheck?: Record<string, unknown> | null;
 }
+export interface QualityClip {
+  id: string;
+  status: string;
+  language: string | null;
+  dialect: string | null;
+  audioQuality: string | null;
+  rejectionCount: number;
+  deletedAt: string | null;
+  audioPurged: boolean;
+  contributorId: string;
+  promptId: string | null;
+  createdAt: string;
+  votes: { correct: number; problem: number; unsure: number; total: number };
+}
+export interface QualityTranscription {
+  id: string;
+  clipId: string | null;
+  archiveId: string | null;
+  status: string;
+  language: string | null;
+  dialect: string | null;
+  tier: string | null;
+  matchesAudio: boolean | null;
+  rejectionCount: number;
+  deletedAt: string | null;
+  authorId: string;
+  text: string;
+  votes: { correct: number; problem: number; unsure: number; total: number };
+}
+export interface QualityResult {
+  page: number;
+  limit: number;
+  total: { clips: number; transcriptions: number };
+  clips: QualityClip[];
+  transcriptions: QualityTranscription[];
+}
 export interface AdminMe {
   id: string;
   name: string;
@@ -229,6 +265,12 @@ export const adminApi = {
   users: () => req<{ users: AdminUser[] }>('/admin/users'),
   disputes: () => req<{ disputes: Dispute[] }>('/admin/disputes'),
   qualityQueue: () => req<{ items: QualityItem[] }>('/admin/quality-queue'),
+  quality: (filter?: { type?: 'clips' | 'transcriptions' | 'all'; status?: string; language?: string; page?: number; limit?: number }) => {
+    const qs = new URLSearchParams(
+      Object.entries(filter ?? {}).filter(([, v]) => v != null) as [string, string][],
+    ).toString();
+    return req<QualityResult>(`/admin/quality${qs ? `?${qs}` : ''}`);
+  },
   languages: () => req<{ languages: RefLanguage[] }>('/admin/languages'),
   createLanguage: (input: { code: string; nameFr: string; isoBcp47: string }) =>
     req<{ language: RefLanguage }>('/admin/languages', { method: 'POST', body: JSON.stringify(input) }),
