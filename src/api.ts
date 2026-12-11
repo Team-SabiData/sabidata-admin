@@ -130,6 +130,27 @@ export interface DatasetRelease {
   createdAt: string;
   publishedAt?: string;
 }
+export interface DatasetItem {
+  id: string;
+  releaseId: string;
+  clipId: string;
+  transcriptionId: string;
+  split: 'train' | 'dev' | 'test';
+  ordinal: number;
+  relativePath: string;
+}
+export interface DatasetReleaseDetail extends DatasetRelease {
+  items: DatasetItem[];
+}
+export interface CatalogGroup {
+  key: string;
+  count: number;
+}
+export interface CatalogResult {
+  groupBy: string;
+  total: number;
+  groups: CatalogGroup[];
+}
 export interface AuditEntry {
   id: string;
   actorId: string;
@@ -264,6 +285,29 @@ export const adminApi = {
     handleUnauthorized(res);
     if (!res.ok) throw new Error(`Manifeste indisponible (${res.status})`);
     return res.text();
+  },
+  getDatasetRelease: (id: string) =>
+    req<DatasetReleaseDetail>(`/admin/dataset/releases/${id}`),
+  catalog: (groupBy: 'language' | 'dialect' | 'quality' | 'tier', filter?: {
+    language?: string; dialect?: string; quality?: 'A' | 'B' | 'C'; tier?: 'gold' | 'silver' | 'bronze';
+  }) => {
+    const qs = new URLSearchParams({ groupBy, ...Object.fromEntries(
+      Object.entries(filter ?? {}).filter(([, v]) => v) as [string, string][],
+    ) }).toString();
+    return req<CatalogResult>(`/admin/dataset/catalog?${qs}`);
+  },
+  downloadCatalog: async (format: 'zip' | 'jsonl', filter?: {
+    language?: string; dialect?: string; quality?: 'A' | 'B' | 'C'; tier?: 'gold' | 'silver' | 'bronze';
+  }): Promise<Blob> => {
+    const qs = new URLSearchParams({ format, ...Object.fromEntries(
+      Object.entries(filter ?? {}).filter(([, v]) => v) as [string, string][],
+    ) }).toString();
+    const res = await fetch(apiUrl(`/admin/dataset/catalog/download?${qs}`), {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    handleUnauthorized(res);
+    if (!res.ok) throw new Error(`Téléchargement indisponible (${res.status})`);
+    return res.blob();
   },
   updateUser: (id: string, patch: { role?: string; competence?: number }, reason: string) =>
     req<{ id: string; role: string; competence: number }>(`/admin/users/${id}`, {
