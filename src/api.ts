@@ -160,6 +160,32 @@ export interface Withdrawal {
   status: string;
   createdAt: string;
 }
+export interface SupportConversation {
+  id: string;
+  userId: string;
+  userName: string | null;
+  clipId?: string;
+  subject?: string;
+  status: 'open' | 'closed';
+  createdAt: string;
+  updatedAt: string;
+  closedAt?: string;
+  lastMessageAt?: string;
+  unreadForStaff: number;
+}
+export interface SupportMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  senderRole: 'user' | 'staff';
+  body: string;
+  createdAt: string;
+}
+export interface SupportConversationDetail {
+  conversation: SupportConversation;
+  messages: SupportMessage[];
+  unreadForStaff: number;
+}
 
 export function canPerm(perms: string[] | undefined, perm: string): boolean {
   return Boolean(perms?.includes(perm));
@@ -252,4 +278,29 @@ export const adminApi = {
     ).toString();
     return req<{ entries: AuditEntry[] }>(`/admin/audit-log${qs ? `?${qs}` : ''}`);
   },
+  // — Support staff —
+  supportConversations: (filter?: { status?: 'open' | 'closed'; page?: number; limit?: number }) => {
+    const qs = new URLSearchParams(
+      Object.entries(filter ?? {}).filter(([, v]) => v != null) as [string, string][],
+    ).toString();
+    return req<{ conversations: SupportConversation[]; page: number; limit: number }>(
+      `/admin/support/conversations${qs ? `?${qs}` : ''}`,
+    );
+  },
+  supportConversation: (id: string) =>
+    req<SupportConversationDetail>(`/admin/support/conversations/${id}`),
+  supportSendMessage: (id: string, body: string) =>
+    req<{ message: SupportMessage }>(`/admin/support/conversations/${id}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ body }),
+    }),
+  supportMarkRead: (id: string) =>
+    req<{ conversation: SupportConversation; unreadForStaff: number }>(
+      `/admin/support/conversations/${id}/read`,
+      { method: 'POST' },
+    ),
+  supportClose: (id: string) =>
+    req<{ conversation: SupportConversation }>(`/admin/support/conversations/${id}/close`, {
+      method: 'POST',
+    }),
 };

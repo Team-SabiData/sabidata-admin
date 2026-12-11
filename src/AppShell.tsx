@@ -2,8 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { adminApi, canPerm, setToken, type AdminMe } from './api';
 
-const CountsCtx = createContext<{ disputes: number; withdrawals: number; quality: number; reload: () => void }>({
-  disputes: 0, withdrawals: 0, quality: 0, reload: () => {},
+const CountsCtx = createContext<{ disputes: number; withdrawals: number; quality: number; support: number; reload: () => void }>({
+  disputes: 0, withdrawals: 0, quality: 0, support: 0, reload: () => {},
 });
 export const useCounts = () => useContext(CountsCtx);
 
@@ -13,7 +13,7 @@ export const useMe = () => useContext(MeCtx);
 type LinkDef = {
   to: string;
   label: string;
-  badge?: 'disputes' | 'withdrawals' | 'quality';
+  badge?: 'disputes' | 'withdrawals' | 'quality' | 'support';
   perm?: string;
 };
 
@@ -24,12 +24,13 @@ const allLinks: LinkDef[] = [
   { to: '/users', label: 'Utilisateurs', perm: 'content.read_any' },
   { to: '/reference', label: 'Référentiel', perm: 'reference.manage' },
   { to: '/dataset', label: 'Dataset', perm: 'export.run' },
+  { to: '/support', label: 'Support', badge: 'support', perm: 'support.manage' },
   { to: '/money', label: 'Argent', badge: 'withdrawals', perm: 'withdrawal.settle' },
   { to: '/audit', label: 'Audit', perm: 'audit.read' },
 ];
 
 export function AppShell() {
-  const [counts, setCounts] = useState({ disputes: 0, withdrawals: 0, quality: 0 });
+  const [counts, setCounts] = useState({ disputes: 0, withdrawals: 0, quality: 0, support: 0 });
   const [me, setMe] = useState<AdminMe | null>(null);
   const nav = useNavigate();
   const loc = useLocation();
@@ -58,6 +59,12 @@ export function AppShell() {
     if (!me || canPerm(me.permissions, 'content.moderate')) {
       tasks.push(adminApi.qualityQueue().then((q) => {
         setCounts((c) => ({ ...c, quality: q.items.length }));
+      }).catch(() => {}));
+    }
+    if (!me || canPerm(me.permissions, 'support.manage')) {
+      tasks.push(adminApi.supportConversations({ status: 'open' }).then((r) => {
+        const unread = r.conversations.reduce((sum, c) => sum + c.unreadForStaff, 0);
+        setCounts((c) => ({ ...c, support: unread }));
       }).catch(() => {}));
     }
     void Promise.all(tasks);
