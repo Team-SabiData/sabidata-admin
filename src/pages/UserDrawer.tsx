@@ -72,6 +72,65 @@ function AdjustBalanceModal({ open, onClose, onConfirm }: {
   );
 }
 
+// Modale de réinitialisation de mot de passe : nouveau mot de passe + motif.
+function PasswordResetModal({ open, onClose, onConfirm }: {
+  open: boolean; onClose: () => void; onConfirm: (password: string, reason: string) => Promise<void>;
+}) {
+  const [password, setPassword] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) { setPassword(''); setReason(''); setBusy(false); setError(null); }
+  }, [open]);
+
+  if (!open) return null;
+  const ready = password.length >= 6 && reason.trim().length > 0 && !busy;
+
+  const confirm = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await onConfirm(password, reason.trim());
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Une erreur est survenue.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div
+      onClick={() => { if (!busy) onClose(); }}
+      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'grid', placeItems: 'center', zIndex: 100 }}
+    >
+      <div role="dialog" aria-modal="true" aria-label="Réinitialiser le mot de passe" className="card"
+        onClick={(e) => e.stopPropagation()} style={{ width: 420 }}>
+        <h2 style={{ fontSize: 16, margin: '0 0 6px' }}>Réinitialiser le mot de passe</h2>
+        <p style={{ fontSize: 12, color: 'var(--text-sec)', margin: '0 0 12px' }}>
+          Le mot de passe actuel sera remplacé et toutes les sessions de l'utilisateur seront révoquées.
+        </p>
+        <div style={{ display: 'grid', gap: 12, marginTop: 12 }}>
+          <Field label="Nouveau mot de passe (min. 6 caractères)">
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="•••••••••" />
+          </Field>
+          <Field label="Motif (obligatoire, journalisé)">
+            <textarea rows={3} placeholder="Motif de la réinitialisation…" value={reason} onChange={(e) => setReason(e.target.value)} />
+          </Field>
+          {error && <p style={{ color: 'var(--red)', fontSize: 13, margin: 0 }}>{error}</p>}
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <Button variant="outline" onClick={onClose}>Annuler</Button>
+            <Button variant="primary" disabled={!ready} loading={busy} onClick={confirm}>Réinitialiser</Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function UserDrawer({ user, onClose, onChanged }: {
   user: AdminUser; onClose: () => void; onChanged: () => void;
 }) {
@@ -81,6 +140,7 @@ export function UserDrawer({ user, onClose, onChanged }: {
   const [error, setError] = useState<string | null>(null);
   const [action, setAction] = useState<ActionKind | null>(null);
   const [adjustOpen, setAdjustOpen] = useState(false);
+  const [resetPwOpen, setResetPwOpen] = useState(false);
   const { push } = useToast();
 
   const loadDetails = useCallback(() => {
@@ -138,6 +198,11 @@ export function UserDrawer({ user, onClose, onChanged }: {
     push('Solde ajusté');
     loadDetails();
     onChanged();
+  };
+
+  const resetPassword = async (password: string, reason: string) => {
+    await adminApi.resetPassword(user.id, password, reason);
+    push('Mot de passe réinitialisé, sessions révoquées');
   };
 
   const actionConfig: Record<ActionKind, { title: string; confirmLabel: string; danger?: boolean; requireText?: string }> = {
@@ -227,6 +292,7 @@ export function UserDrawer({ user, onClose, onChanged }: {
                 <Button variant="outline" onClick={() => setAction('demote')}>Rétrograder contributeur</Button>
               )}
               <Button variant="outline" onClick={() => setAdjustOpen(true)}>Ajuster le solde</Button>
+              <Button variant="outline" onClick={() => setResetPwOpen(true)}>Réinitialiser mot de passe</Button>
               {user.status === 'active'
                 ? <Button variant="outline" onClick={() => setAction('suspend')}>Suspendre</Button>
                 : <Button variant="outline" onClick={() => setAction('reactivate')}>Réactiver</Button>}
@@ -249,6 +315,7 @@ export function UserDrawer({ user, onClose, onChanged }: {
         onClose={() => setAction(null)}
       />
       <AdjustBalanceModal open={adjustOpen} onClose={() => setAdjustOpen(false)} onConfirm={adjust} />
+      <PasswordResetModal open={resetPwOpen} onClose={() => setResetPwOpen(false)} onConfirm={resetPassword} />
     </Drawer>
   );
 }

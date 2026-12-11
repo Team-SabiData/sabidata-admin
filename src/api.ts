@@ -248,6 +248,11 @@ export const adminApi = {
     req<{ id: string; name: string; role: string }>('/admin/users', { method: 'POST', body: JSON.stringify(input) }),
   deleteUser: (id: string, reason: string) =>
     req<{ id: string; status: string }>(`/admin/users/${id}`, { method: 'DELETE', body: JSON.stringify({ reason }) }),
+  resetPassword: (id: string, password: string, reason: string) =>
+    req<{ id: string; passwordReset: boolean; sessionsRevoked: boolean }>(`/admin/users/${id}/password`, {
+      method: 'POST',
+      body: JSON.stringify({ password, reason }),
+    }),
   setUserStatus: (id: string, status: 'active' | 'suspended' | 'banned', reason: string) =>
     req<{ id: string; status: string }>(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify({ status, reason }) }),
   userWallet: (id: string) => req<Wallet>(`/admin/users/${id}/wallet`),
